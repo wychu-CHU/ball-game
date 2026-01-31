@@ -1,0 +1,147 @@
+<!DOCTYPE html>
+<html lang="zh-HK">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>視障互動眼動遊戲</title>
+    <style>
+        /* 1. 基礎設定：全黑背景，隱藏捲軸 */
+        body {
+            background-color: black;
+            margin: 0;
+            height: 100vh;
+            overflow: hidden; /* 防止出現捲軸 */
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            cursor: none; /* 隱藏滑鼠游標，讓學生專注於圖案 */
+        }
+
+        /* 2. 互動圖案的設計 */
+        #target {
+            width: 250px;  /* 圓形的大小，可在此修改 */
+            height: 250px;
+            background-color: #FFFF00; /* 亮黃色，對比度最高 */
+            border-radius: 50%; /* 50% 代表圓形，0% 代表方形 */
+            position: absolute; /* 讓它可以隨意移動 */
+            transition: transform 0.2s ease; /* 變形時的過渡效果 */
+            box-shadow: 0 0 30px rgba(255, 255, 0, 0.5); /* 發光效果 */
+        }
+
+        /* 3. 當注視（滑鼠懸停）時的動畫效果 */
+        .active {
+            animation: shake 0.5s;
+            background-color: #FF0000 !important; /* 注視時變紅色，增加視覺回饋 */
+        }
+
+        /* 定義抖動動畫 */
+        @keyframes shake {
+            0% { transform: scale(1.2) rotate(0deg); }
+            25% { transform: scale(1.2) rotate(5deg); }
+            50% { transform: scale(1.2) rotate(0deg); }
+            75% { transform: scale(1.2) rotate(-5deg); }
+            100% { transform: scale(1.2) rotate(0deg); }
+        }
+
+        /* 提示文字樣式 */
+        #start-msg {
+            color: white;
+            font-family: sans-serif;
+            font-size: 24px;
+            z-index: 100;
+            text-align: center;
+        }
+    </style>
+</head>
+<body>
+
+    <div id="start-msg">請點擊畫面任意處開始<br>(啟動音效引擎)</div>
+
+    <div id="target" style="display:none;"></div>
+
+    <script>
+        // --- 變數設定區 ---
+        const target = document.getElementById('target');
+        const startMsg = document.getElementById('start-msg');
+        let isInteracting = false; // 防止重複觸發的開關
+        let audioCtx; // 音效容器
+
+        // --- 音效產生器 (不需要外部檔案) ---
+        // 產生一個愉悅的「叮」聲
+        function playSound() {
+            if (!audioCtx) return;
+            const oscillator = audioCtx.createOscillator();
+            const gainNode = audioCtx.createGain();
+
+            oscillator.type = 'sine'; // 正弦波，聲音比較圓潤
+            oscillator.frequency.setValueAtTime(523.25, audioCtx.currentTime); // Do 音 (C5)
+            oscillator.frequency.exponentialRampToValueAtTime(880, audioCtx.currentTime + 0.1); // 滑音到 La
+
+            gainNode.gain.setValueAtTime(0.5, audioCtx.currentTime);
+            gainNode.gain.exponentialRampToValueAtTime(0.01, audioCtx.currentTime + 0.5);
+
+            oscillator.connect(gainNode);
+            gainNode.connect(audioCtx.destination);
+
+            oscillator.start();
+            oscillator.stop(audioCtx.currentTime + 0.5);
+        }
+
+        // --- 移動邏輯 ---
+        function moveTarget() {
+            // 取得視窗的大小
+            const maxX = window.innerWidth - 300;
+            const maxY = window.innerHeight - 300;
+
+            // 產生隨機位置
+            const randomX = Math.floor(Math.random() * maxX) + 25;
+            const randomY = Math.floor(Math.random() * maxY) + 25;
+
+            // 套用位置
+            target.style.left = randomX + 'px';
+            target.style.top = randomY + 'px';
+        }
+
+        // --- 核心互動功能 ---
+        function triggerInteraction() {
+            if (isInteracting) return; // 如果正在互動中，忽略新的注視
+            isInteracting = true;
+
+            // 1. 播放聲音
+            playSound();
+
+            // 2. 視覺變身 (變大、變色、抖動)
+            target.classList.add('active');
+
+            // 3. 等待 1秒後，復原並移動到新位置
+            setTimeout(() => {
+                target.classList.remove('active');
+                moveTarget(); // 移動位置
+                isInteracting = false; // 開放再一次互動
+            }, 1000); // 這裡的 1000 代表 1秒
+        }
+
+        // --- 啟動程式 ---
+        // 因為瀏覽器安全限制，聲音必須由使用者第一次點擊來啟動
+        document.body.addEventListener('click', () => {
+            if (!audioCtx) {
+                audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+                startMsg.style.display = 'none';
+                target.style.display = 'block';
+                moveTarget(); // 一開始先隨機放一個位置
+            }
+        });
+
+        // --- 綁定眼動儀事件 ---
+        // mouseenter 代表「視線進入圖案範圍」
+        target.addEventListener('mouseenter', triggerInteraction);
+        
+        // 為了相容某些觸控設備或特殊滑鼠
+        target.addEventListener('touchstart', (e) => {
+            e.preventDefault();
+            triggerInteraction();
+        });
+
+    </script>
+</body>
+</html>
